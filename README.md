@@ -181,13 +181,14 @@ npm run watch:css
 - **フロントエンド UI**: [Tailwind CSS](https://tailwindcss.com/) (v3.4 / Typography プラグイン同梱)
 - **ダイアグラムレンダリング**: [Mermaid.js](https://mermaid.js.org/) (v11.17.2, SRI適用)
 - **Markdown パース**: [Marked.js](https://marked.js.org/) (v15.0.7, SRI適用)
-- **HTML サニタイズ**: [DOMPurify](https://github.com/cure53/DOMPurify) (v3.2.4, SRI適用)
+- **HTML サニタイズ**: [DOMPurify](https://github.com/cure53/DOMPurify) (v3.5.2, SRI適用)
 - **CI/CD**: GitHub Actions（GitHub Pages 自動デプロイ）
 
 ---
 
 ## 📝 変更履歴
 
+- **2026-12-23**: DOMPurifyを3.2.4から3.5.2へ更新（CVE-2026-0540を含む、3.2.4以降に修正された複数のサニタイズ回避への対応。SRIハッシュも差し替え）。
 - **2026-12-20**: 対話ログ解析プロンプトをv4.54に更新（U番号採番からシステムメッセージ・ツール出力を除外、原文抜粋内の改行置換、C判定訂正時のエッジ書き換え規定、仮判定への条件2原文抜粋併記、ダークモードでの文字視認性対策）。v4.53はarchive/へ移動。
 - **2026-12-19**: 上下配置でエディタのテキストエリアがペインいっぱいに広がらず、下部に余白が出る問題を修正（テキストエリアの高さ指定を割合指定からフレックス配置に変更）。
 
