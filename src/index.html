@@ -238,6 +238,25 @@
       <!-- コントロール群 -->
       <div class="flex flex-wrap items-center gap-2">
 
+        <!-- ファイルを開く -->
+        <button
+          type="button"
+          id="openFileBtn"
+          class="inline-flex items-center gap-1 text-xs sm:text-sm bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-medium px-2.5 py-1.5 rounded-md transition-colors"
+          title="Markdown / Mermaidファイルを読み込みます（ドラッグ&ドロップでも可）"
+          aria-label="ファイルを開く"
+        >
+          <span>📂</span> ファイルを開く
+        </button>
+        <input
+          type="file"
+          id="fileInput"
+          class="hidden"
+          accept=".md,.markdown,.txt,.mmd,.mermaid,text/markdown,text/plain"
+          aria-hidden="true"
+          tabindex="-1"
+        >
+
         <!-- テンプレート選択 -->
         <select
           id="templateSelect"
@@ -535,6 +554,17 @@
     通知メッセージ
   </div>
 
+  <!-- ドラッグ&ドロップ時のオーバーレイ -->
+  <div
+    id="dropOverlay"
+    class="fixed inset-0 z-40 hidden pointer-events-none bg-indigo-600/10"
+    aria-hidden="true"
+  >
+    <div class="absolute inset-4 border-2 border-dashed border-indigo-500 rounded-xl flex items-center justify-center">
+      <p class="bg-white text-indigo-700 text-sm font-semibold px-4 py-2 rounded-lg shadow">ここにドロップしてファイルを読み込む</p>
+    </div>
+  </div>
+
   <script>
     // ============================================================
     // モード設定（UI表記・ラベル・プレースホルダーの一元定義）
@@ -751,6 +781,9 @@ graph LR
     const layoutToggleBtn = document.getElementById('layoutToggleBtn');
     const layoutText = document.getElementById('layoutText');
     const workspace = document.getElementById('workspace');
+    const openFileBtn = document.getElementById('openFileBtn');
+    const fileInput = document.getElementById('fileInput');
+    const dropOverlay = document.getElementById('dropOverlay');
 
     const zoomInBtn = document.getElementById('zoomInBtn');
     const zoomOutBtn = document.getElementById('zoomOutBtn');
@@ -1665,6 +1698,107 @@ graph LR
 
     modeMermaidBtn.addEventListener('click', () => switchMode('mermaid', true));
     modeMarkdownBtn.addEventListener('click', () => switchMode('markdown', true));
+
+    // ============================================================
+    // ファイル読み込み（Markdown / Mermaid）
+    // ============================================================
+
+    const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+
+    async function loadFile(file) {
+      if (!file) return;
+
+      if (file.size > MAX_FILE_SIZE) {
+        showToast('ファイルが大きすぎます（上限5MB）');
+        return;
+      }
+
+      let text;
+      try {
+        const buffer = await file.arrayBuffer();
+        try {
+          text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+        } catch (_) {
+          // UTF-8として読めない場合はShift_JISとして読み直す
+          text = new TextDecoder('shift_jis').decode(buffer);
+        }
+      } catch (_) {
+        showToast('ファイルを読み込めませんでした');
+        return;
+      }
+      text = text.replace(/^\uFEFF/, '');
+
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      let targetMode;
+      if (ext === 'mmd' || ext === 'mermaid') {
+        targetMode = 'mermaid';
+      } else if (ext === 'md' || ext === 'markdown') {
+        targetMode = 'markdown';
+      } else {
+        targetMode = detectContentMode(text) || 'markdown';
+      }
+
+      const existing = targetMode === currentMode
+        ? editorInput.value
+        : (targetMode === 'mermaid' ? mermaidCode : markdownCode);
+      const defaultTemplate = targetMode === 'mermaid' ? MERMAID_TEMPLATES.flowchart : MARKDOWN_TEMPLATES.spec;
+      if (existing.trim() && existing !== text && existing !== defaultTemplate) {
+        const modeName = targetMode === 'mermaid' ? 'Mermaid' : 'Markdown';
+        if (!confirm(`現在の${modeName}モードの入力を「${file.name}」の内容で置き換えますか？`)) {
+          return;
+        }
+      }
+
+      if (targetMode === 'mermaid') {
+        mermaidCode = text;
+      } else {
+        markdownCode = text;
+      }
+
+      if (targetMode !== currentMode) {
+        switchMode(targetMode, false);
+      } else {
+        editorInput.value = text;
+        renderPreview();
+        saveState();
+      }
+      showToast(`「${file.name}」を読み込みました`);
+    }
+
+    openFileBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      loadFile(file);
+    });
+
+    // ドラッグ&ドロップ読み込み
+    let dragCounter = 0;
+    window.addEventListener('dragenter', (e) => {
+      if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+      e.preventDefault();
+      dragCounter++;
+      dropOverlay.classList.remove('hidden');
+    });
+    window.addEventListener('dragover', (e) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('dragleave', () => {
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        dropOverlay.classList.add('hidden');
+      }
+    });
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dropOverlay.classList.add('hidden');
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) loadFile(file);
+    });
 
     // ============================================================
     // テーマ & レイアウト & リサイズ連動
